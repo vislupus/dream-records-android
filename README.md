@@ -39,7 +39,7 @@ Dream Records makes it easy to capture a dream as a voice note, revisit it later
 
 - **One-tap voice recording:** Start and stop recordings using a large microphone control. Recording runs in an Android foreground service and can continue with the screen off.
 - **Automatic silence detection:** Save and stop a recording after 1, 5, 10, 15, 20, or 30 minutes of silence, configurable in Settings.
-- **Optional AI transcription:** Transcribe recordings through Gemini, Groq Whisper, or ElevenLabs using your own API keys. Choose between Groq Whisper models in Settings.
+- **Optional AI transcription:** Transcribe recordings through Gemini, Groq Whisper, or ElevenLabs using your own API keys. Pick or type the model ID for each provider in Settings, and check the key and model with **Test connection**.
 - **Searchable dream library:** Search transcript text and filter recordings by tag. Entries are grouped into nights rather than isolated calendar dates.
 - **Playback and editing:** Listen to recordings with 10-second skip controls, edit transcripts, and have changes saved automatically.
 - **Personalized tags:** Create and edit colored tags, and organize entries with categories such as Lucid dream, Nightmare, and Recurring.
@@ -71,11 +71,16 @@ Dream Records makes it easy to capture a dream as a voice note, revisit it later
 
 Dream Records supports three external speech-to-text services:
 
-| Provider | Model displayed in the app | Configuration |
+| Provider | Default model | Suggested in Settings |
 | --- | --- | --- |
-| Google Gemini | Gemini 3.5 Transcribe | Enter a Gemini API key in Settings |
-| Groq | Whisper Large v3 or Whisper Large v3 Turbo | Enter a GroqCloud API key and select a model |
-| ElevenLabs | Scribe v2 | Enter an ElevenLabs API key in Settings |
+| Google Gemini | `gemini-3.5-transcribe` | `gemini-3.5-transcribe`, `gemini-3.5-flash-lite` |
+| Groq | `whisper-large-v3` | `whisper-large-v3`, `whisper-large-v3-turbo` |
+| ElevenLabs | `scribe_v3` | `scribe_v3`, `scribe_v2` |
+
+Each provider has its own card in **Settings** with the API key, the model ID and a **Test connection** button:
+
+- **Model:** type any model ID the provider offers, or tap a suggestion. Leave the field empty to use the default. When a provider releases a new model, enter its ID here; no app update is needed.
+- **Test connection:** sends a one-second silent audio clip through the same request a real transcription uses, then reports whether the key and model were accepted (or shows the provider's error message). The test uses what is on screen, so you can try a model ID before it is saved. Each test is a real API request and may count against your provider quota.
 
 An internet connection and an API key for the selected provider are required. The provider may impose its own availability limits and charges. Transcription requests send the selected audio recording to that provider; read its privacy policy before using the feature. Recording, playback, and manual transcript editing do **not** require an AI service.
 
@@ -157,7 +162,7 @@ app/src/main/kotlin/com/vislupus/dream_records/
 └── ui/              Compose screens, components, navigation, theme
 ```
 
-Most behavior, visual constants, model identifiers, and built-in tags can be adjusted in `config/AppConfig.kt`. User-facing strings for English and Bulgarian are located in `config/Strings.kt`.
+Most behavior, visual constants, default and suggested model identifiers, and built-in tags can be adjusted in `config/AppConfig.kt`. User-facing strings for English and Bulgarian are located in `config/Strings.kt`.
 
 ## Privacy and permissions
 

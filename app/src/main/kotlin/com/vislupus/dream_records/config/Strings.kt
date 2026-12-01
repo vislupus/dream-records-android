@@ -107,9 +107,18 @@ interface Strings {
     val sectionTranscription: String
     val geminiKey: String
     val groqKey: String
-    val groqModel: String
     val elevenLabsKey: String
     val apiKeyHint: String
+    val model: String
+    val modelHint: String
+    val testConnection: String
+    val testingConnection: String
+    val connectionOk: (String) -> String
+    val connectionNoKey: String
+    val connectionBadKey: String
+    val connectionBadModel: (String) -> String
+    val connectionNetworkError: String
+    val connectionFailed: String
     val transcriptionLanguage: String
     val transcriptionLanguageHint: String
     val sectionData: String
@@ -245,9 +254,19 @@ object En : Strings {
     override val sectionTranscription = "Transcription"
     override val geminiKey = "Gemini API key"
     override val groqKey = "GroqCloud API key"
-    override val groqModel = "Groq model"
     override val elevenLabsKey = "ElevenLabs API key"
     override val apiKeyHint = "Stored only on this phone."
+    override val model = "Model"
+    override val modelHint = "Type the model ID to use, or tap a suggestion. When a provider releases a new version, enter its ID here. " +
+        "Test connection sends a one-second silent clip to check the key and the model."
+    override val testConnection = "Test connection"
+    override val testingConnection = "Checking…"
+    override val connectionOk = { m: String -> "Connection works. Model \"$m\" responded." }
+    override val connectionNoKey = "Enter an API key first."
+    override val connectionBadKey = "The API key was not accepted."
+    override val connectionBadModel = { m: String -> "The model \"$m\" was not accepted." }
+    override val connectionNetworkError = "Could not reach the server."
+    override val connectionFailed = "The check failed."
     override val transcriptionLanguage = "Spoken language"
     override val transcriptionLanguageHint = "ISO code sent to the models (e.g. en, bg). Leave empty for auto-detect."
     override val sectionData = "Data"
@@ -374,9 +393,19 @@ object Bg : Strings {
     override val sectionTranscription = "Транскрипция"
     override val geminiKey = "Gemini API ключ"
     override val groqKey = "GroqCloud API ключ"
-    override val groqModel = "Groq модел"
     override val elevenLabsKey = "ElevenLabs API ключ"
     override val apiKeyHint = "Пази се само на този телефон."
+    override val model = "Модел"
+    override val modelHint = "Напиши ID на модела или избери от предложените. Когато излезе нова версия, въведи нейното ID тук. " +
+        "„Провери връзката“ праща едносекунден тих запис, за да провери ключа и модела."
+    override val testConnection = "Провери връзката"
+    override val testingConnection = "Проверка…"
+    override val connectionOk = { m: String -> "Връзката работи. Моделът „$m“ отговори." }
+    override val connectionNoKey = "Първо въведи API ключ."
+    override val connectionBadKey = "API ключът не беше приет."
+    override val connectionBadModel = { m: String -> "Моделът „$m“ не беше приет." }
+    override val connectionNetworkError = "Няма връзка със сървъра."
+    override val connectionFailed = "Проверката не успя."
     override val transcriptionLanguage = "Език на говора"
     override val transcriptionLanguageHint = "ISO код, който се праща на моделите (напр. en, bg). Празно = автоматично."
     override val sectionData = "Данни"

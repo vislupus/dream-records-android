@@ -190,30 +190,45 @@ object AppConfig {
         const val MAX_UPLOAD_BYTES = 24L * 1024 * 1024
         const val HTTP_TIMEOUT_SECONDS = 180L
 
+        /**
+         * "Test connection" in Settings sends a short silent clip to the provider, exactly the
+         * way a real recording is sent, so it checks the API key and the model ID together.
+         */
+        const val TEST_CLIP_SECONDS = 1
+        const val TEST_CLIP_SAMPLE_RATE_HZ = 16_000
+        const val TEST_TIMEOUT_SECONDS = 30L
+
+        /*
+         * Models: DEFAULT_MODEL is used until another model ID is typed in Settings, and
+         * SUGGESTED_MODELS are the one-tap choices shown under the model field. When a provider
+         * releases a new version you can simply type its ID in Settings; update these lists
+         * only to change what a fresh install starts with.
+         */
         object Gemini {
             const val ID = "gemini"
-            const val DISPLAY_NAME = "Gemini 3.5 Transcribe"
+            const val DISPLAY_NAME = "Gemini"
             /**
              * Dedicated transcription model. If it keeps returning an empty transcript for you,
              * switch to a general model such as "gemini-3.5-flash-lite" — the app reads both formats.
              */
-            const val MODEL = "gemini-3.5-transcribe"
+            const val DEFAULT_MODEL = "gemini-3.5-transcribe"
+            val SUGGESTED_MODELS = listOf("gemini-3.5-transcribe", "gemini-3.5-flash-lite")
             const val ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/"
         }
 
         object Groq {
             const val ID = "groq"
-            const val DISPLAY_NAME = "Groq Whisper"
+            const val DISPLAY_NAME = "Groq"
             const val ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions"
-            /** The two Groq models the user can pick from in Settings. */
-            val MODELS = listOf("whisper-large-v3", "whisper-large-v3-turbo")
             const val DEFAULT_MODEL = "whisper-large-v3"
+            val SUGGESTED_MODELS = listOf("whisper-large-v3", "whisper-large-v3-turbo")
         }
 
         object ElevenLabs {
             const val ID = "elevenlabs"
-            const val DISPLAY_NAME = "ElevenLabs Scribe v2"
-            const val MODEL = "scribe_v2"
+            const val DISPLAY_NAME = "ElevenLabs"
+            const val DEFAULT_MODEL = "scribe_v3"
+            val SUGGESTED_MODELS = listOf("scribe_v3", "scribe_v2")
             const val ENDPOINT = "https://api.elevenlabs.io/v1/speech-to-text"
         }
     }

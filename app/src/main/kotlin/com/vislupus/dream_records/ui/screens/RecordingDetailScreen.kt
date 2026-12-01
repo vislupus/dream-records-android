@@ -191,8 +191,7 @@ fun RecordingDetailScreen(vm: AppViewModel, id: String, onBack: () -> Unit) {
                 val subtitle = when {
                     !online -> s.offline
                     !hasKey -> s.noApiKey
-                    p == Provider.GROQ -> settings.groqModel
-                    else -> when (p) { Provider.GEMINI -> AppConfig.Transcription.Gemini.MODEL; else -> AppConfig.Transcription.ElevenLabs.MODEL }
+                    else -> p.model(settings)
                 }
                 ProviderButton(
                     modifier = Modifier.weight(1f),

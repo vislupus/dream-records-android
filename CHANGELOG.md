@@ -2,6 +2,19 @@
 
 All notable public releases of Dream Records are recorded here.
 
+## [Unreleased]
+
+### Added
+
+- Editable model ID for every transcription provider in Settings, with one-tap suggestions. An empty field uses the default model.
+- **Test connection** button per provider: checks the API key and model with a one-second silent clip and shows the result.
+
+### Changed
+
+- ElevenLabs now defaults to Scribe v3 (`scribe_v3`); Scribe v2 remains available as a suggestion.
+- Provider buttons show the model in use instead of a fixed version name.
+- Settings text fields no longer lose characters typed right after an automatic save.
+
 ## [1.0.0] - 2026-11-10
 
 ### Added
