@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -23,14 +26,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -40,6 +46,9 @@ import com.vislupus.dream_records.BuildConfig
 import com.vislupus.dream_records.config.AppConfig
 import com.vislupus.dream_records.config.LocalStrings
 import com.vislupus.dream_records.config.Strings
+import com.vislupus.dream_records.data.settings.Settings
+import com.vislupus.dream_records.transcription.ConnectionTest
+import com.vislupus.dream_records.transcription.Provider
 import com.vislupus.dream_records.ui.AppViewModel
 import com.vislupus.dream_records.ui.components.AppCard
 import com.vislupus.dream_records.ui.components.Lucide
@@ -49,8 +58,9 @@ import com.vislupus.dream_records.ui.components.SectionHeader
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-/** Language, auto-stop timeout, API keys, export/import. Last tab in the bottom menu. */
+/** Language, auto-stop timeout, API keys and models, export/import. Last tab in the bottom menu. */
 @Composable
 fun SettingsScreen(vm: AppViewModel) {
     val s = LocalStrings.current
@@ -90,27 +100,13 @@ fun SettingsScreen(vm: AppViewModel) {
 
         // ---- Transcription
         SectionHeader(s.sectionTranscription)
-        SettingRow(icon = Lucide.Sparkles, title = s.geminiKey) {
-            KeyField(settings.geminiApiKey) { vm.launch { vm.settingsStore.setGeminiKey(it) } }
-        }
-        SettingRow(icon = Lucide.Zap, title = s.groqKey) {
-            KeyField(settings.groqApiKey) { vm.launch { vm.settingsStore.setGroqKey(it) } }
-            Spacer(Modifier.height(8.dp))
-            Text(s.groqModel, style = MaterialTheme.typography.bodySmall, color = AppConfig.Theme.onSurfaceMuted)
-            Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppConfig.Transcription.Groq.MODELS.forEach { m ->
-                    Choice(m, selected = settings.groqModel == m) { vm.launch { vm.settingsStore.setGroqModel(m) } }
-                }
-            }
-        }
-        SettingRow(icon = Lucide.AudioLines, title = s.elevenLabsKey) {
-            KeyField(settings.elevenLabsApiKey) { vm.launch { vm.settingsStore.setElevenLabsKey(it) } }
-        }
+        Provider.entries.forEach { p -> ProviderSettings(vm, p, settings) }
         SettingRow(icon = Lucide.Languages, title = s.transcriptionLanguage, subtitle = s.transcriptionLanguageHint) {
-            KeyField(settings.spokenLanguage, secret = false, placeholder = "en") { vm.launch { vm.settingsStore.setSpokenLanguage(it) } }
+            val spoken = rememberCommittedText(settings.spokenLanguage) { vm.launch { vm.settingsStore.setSpokenLanguage(it) } }
+            KeyField(spoken, secret = false, placeholder = "en")
         }
         Text(s.apiKeyHint, style = MaterialTheme.typography.bodySmall, color = AppConfig.Theme.onSurfaceFaint, modifier = Modifier.padding(top = 6.dp))
+        Text(s.modelHint, style = MaterialTheme.typography.bodySmall, color = AppConfig.Theme.onSurfaceFaint, modifier = Modifier.padding(top = 4.dp))
 
         // ---- Data
         SectionHeader(s.sectionData)
@@ -177,18 +173,144 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** Text field that commits to settings a moment after you stop typing. */
+/**
+ * API key, model ID and "Test connection" for one provider. The test uses what is on screen right
+ * now, even if it has not been saved yet, so you can try a model ID before keeping it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun KeyField(value: String, secret: Boolean = true, placeholder: String = "", onCommit: (String) -> Unit) {
-    var local by remember(value) { mutableStateOf(value) }
+private fun ProviderSettings(vm: AppViewModel, provider: Provider, settings: Settings) {
+    val s = LocalStrings.current
+    val scope = rememberCoroutineScope()
+    val key = rememberCommittedText(provider.apiKey(settings)) { v ->
+        vm.launch {
+            when (provider) {
+                Provider.GEMINI -> vm.settingsStore.setGeminiKey(v)
+                Provider.GROQ -> vm.settingsStore.setGroqKey(v)
+                Provider.ELEVENLABS -> vm.settingsStore.setElevenLabsKey(v)
+            }
+        }
+    }
+    val model = rememberCommittedText(provider.modelSetting(settings)) { v ->
+        vm.launch {
+            when (provider) {
+                Provider.GEMINI -> vm.settingsStore.setGeminiModel(v)
+                Provider.GROQ -> vm.settingsStore.setGroqModel(v)
+                Provider.ELEVENLABS -> vm.settingsStore.setElevenLabsModel(v)
+            }
+        }
+    }
+    val effectiveModel = model.value.trim().ifBlank { provider.defaultModel }
+    var testing by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<ConnectionTest?>(null) }
+    // A result only describes the values it was run with.
+    LaunchedEffect(key.value.trim(), effectiveModel) { result = null }
+
+    val (icon, title) = when (provider) {
+        Provider.GEMINI -> Lucide.Sparkles to s.geminiKey
+        Provider.GROQ -> Lucide.Zap to s.groqKey
+        Provider.ELEVENLABS -> Lucide.AudioLines to s.elevenLabsKey
+    }
+    SettingRow(icon = icon, title = title) {
+        KeyField(key)
+        Spacer(Modifier.height(10.dp))
+        Text(s.model, style = MaterialTheme.typography.bodySmall, color = AppConfig.Theme.onSurfaceMuted)
+        Spacer(Modifier.height(4.dp))
+        KeyField(model, secret = false, placeholder = provider.defaultModel)
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            provider.suggestedModels.forEach { m ->
+                Choice(m, selected = effectiveModel == m) { model.value = m }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Button(
+            onClick = {
+                val k = key.value.trim()
+                val m = effectiveModel
+                testing = true
+                result = null
+                scope.launch {
+                    try {
+                        val r = vm.testConnection(provider, provider.withCredentials(settings, k, m))
+                        // Ignore the answer if the fields were edited while it was on its way.
+                        if (key.value.trim() == k && model.value.trim().ifBlank { provider.defaultModel } == m) result = r
+                    } finally { testing = false }
+                }
+            },
+            enabled = !testing,
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.small,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AppConfig.Theme.surfaceElevated, contentColor = AppConfig.Theme.accent,
+                disabledContainerColor = AppConfig.Theme.surfaceElevated, disabledContentColor = AppConfig.Theme.onSurfaceMuted,
+            ),
+        ) {
+            LucideIcon(if (testing) Lucide.Loader else Lucide.CheckCheck, size = AppConfig.Layout.iconSizeSmall,
+                tint = if (testing) AppConfig.Theme.onSurfaceMuted else AppConfig.Theme.accent)
+            Spacer(Modifier.width(8.dp))
+            Text(if (testing) s.testingConnection else s.testConnection)
+        }
+        result?.let { ConnectionResult(it) }
+    }
+}
+
+@Composable
+private fun ConnectionResult(r: ConnectionTest) {
+    val s = LocalStrings.current
+    val ok = r is ConnectionTest.Ok
+    val message = when (r) {
+        is ConnectionTest.Ok -> s.connectionOk(r.model)
+        is ConnectionTest.Failed -> when (r.reason) {
+            ConnectionTest.Reason.NO_KEY -> s.connectionNoKey
+            ConnectionTest.Reason.OFFLINE -> s.offline
+            ConnectionTest.Reason.NETWORK -> s.connectionNetworkError
+            ConnectionTest.Reason.BAD_KEY -> s.connectionBadKey
+            ConnectionTest.Reason.BAD_MODEL -> s.connectionBadModel(r.model)
+            ConnectionTest.Reason.OTHER -> s.connectionFailed
+        }
+    }
+    val color = if (ok) AppConfig.Theme.success else AppConfig.Theme.danger
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        LucideIcon(if (ok) Lucide.Check else Lucide.Alert, size = AppConfig.Layout.iconSizeSmall, tint = color)
+        Spacer(Modifier.width(8.dp))
+        Text(message, style = MaterialTheme.typography.bodySmall, color = color)
+    }
+    // The provider's own words help most when something unexpected went wrong.
+    if (r is ConnectionTest.Failed && r.detail.isNotBlank()) {
+        Text(r.detail, style = MaterialTheme.typography.bodySmall, color = AppConfig.Theme.onSurfaceMuted, maxLines = 4,
+            modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/**
+ * Local text for a settings field, saved a moment after you stop typing. It follows the stored
+ * value when that changes elsewhere (e.g. settings finish loading), but never overwrites what you
+ * are typing with the value it saved a moment ago.
+ */
+@Composable
+private fun rememberCommittedText(saved: String, onCommit: (String) -> Unit): MutableState<String> {
+    val local = remember { mutableStateOf(saved) }
+    var expected by remember { mutableStateOf(saved) }   // what the store should hold after our last commit
+    LaunchedEffect(saved) { if (saved != expected) { local.value = saved; expected = saved } }
+    LaunchedEffect(local.value) {
+        val v = local.value.trim()
+        if (v != expected) { delay(AppConfig.Player.AUTOSAVE_DEBOUNCE_MS); expected = v; onCommit(v) }
+    }
+    return local
+}
+
+@Composable
+private fun KeyField(state: MutableState<String>, secret: Boolean = true, placeholder: String = "") {
     var reveal by remember { mutableStateOf(false) }
-    LaunchedEffect(local) { if (local != value) { delay(AppConfig.Player.AUTOSAVE_DEBOUNCE_MS); onCommit(local) } }
     OutlinedTextField(
-        value = local,
-        onValueChange = { local = it },
+        value = state.value,
+        onValueChange = { state.value = it },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
         placeholder = { Text(placeholder, color = AppConfig.Theme.onSurfaceFaint) },
+        // Keys and model IDs are exact strings: no autocorrect, no capital first letter.
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
         visualTransformation = if (secret && !reveal) PasswordVisualTransformation() else VisualTransformation.None,
         trailingIcon = if (secret) {
             { LucideIcon(Lucide.Key, size = AppConfig.Layout.iconSizeSmall, tint = if (reveal) AppConfig.Theme.accent else AppConfig.Theme.onSurfaceFaint, modifier = Modifier.clickable { reveal = !reveal }) }

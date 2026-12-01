@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.vislupus.dream_records.DreamRecordsApp
 import com.vislupus.dream_records.data.settings.Settings
 import com.vislupus.dream_records.io.ExportImport
+import com.vislupus.dream_records.transcription.ConnectionTest
 import com.vislupus.dream_records.transcription.Provider
 import com.vislupus.dream_records.transcription.TranscriptionService
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,6 +37,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         transcription.transcribe(provider, file, settings.value)
 
     fun isOnline() = transcription.isOnline()
+
+    /** Checks a provider's API key + model ID. Takes [settings] explicitly so unsaved edits can be tested. */
+    suspend fun testConnection(provider: Provider, settings: Settings): ConnectionTest =
+        transcription.testConnection(provider, settings)
 
     // -------------------------------------------------------- Export/Import
     /** True while an export or import runs; the Settings buttons are disabled meanwhile. */
